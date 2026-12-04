@@ -1,0 +1,262 @@
+[
+  {
+    "id": "T01",
+    "category": "milk",
+    "input_text": "USE BY 09/12/26",
+    "expected_iso": "2026-12-09",
+    "expected_kind": "USE_BY",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T02",
+    "category": "yoghurt",
+    "input_text": "BEST BEFORE 09 DEC 2026",
+    "expected_iso": "2026-12-09",
+    "expected_kind": "BEST_BEFORE",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T03",
+    "category": "cans",
+    "input_text": "BEST BEFORE 09/DEC/2026 12:45 L32084",
+    "expected_iso": "2026-12-09",
+    "expected_kind": "BEST_BEFORE",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T04",
+    "category": "bread",
+    "input_text": "BAKED ON 09.12.26",
+    "expected_iso": "2026-12-09",
+    "expected_kind": "BAKED_ON",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T05",
+    "category": "meat",
+    "input_text": "USE BY 13122025",
+    "expected_iso": "2025-12-13",
+    "expected_kind": "USE_BY",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T06",
+    "category": "jars",
+    "input_text": "BEST BEFORE 08/01/2026",
+    "expected_iso": "2026-01-08",
+    "expected_kind": "BEST_BEFORE",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T07",
+    "category": "bottles",
+    "input_text": "BB 22 Jan 2028",
+    "expected_iso": "2028-01-22",
+    "expected_kind": "BEST_BEFORE",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T08",
+    "category": "pouches",
+    "input_text": "USE BY 12 09 2025",
+    "expected_iso": "2025-09-12",
+    "expected_kind": "USE_BY",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T09",
+    "category": "frozen foods",
+    "input_text": "BEST BEFORE 03OCT2025 Batch 231004A001",
+    "expected_iso": "2025-10-03",
+    "expected_kind": "BEST_BEFORE",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T10",
+    "category": "milk",
+    "input_text": "USE BY 06/06 #41",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "partial",
+    "rationale": "Keep day/month and unknown year; no invented year.",
+    "current_year": 2026
+  },
+  {
+    "id": "T11",
+    "category": "cans",
+    "input_text": "BEST BEFORE 12/2027",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "partial",
+    "rationale": "Month/year precision is a valid information result, not a fabricated first day.",
+    "current_year": 2026
+  },
+  {
+    "id": "T12",
+    "category": "meat",
+    "input_text": "USE BY 31/02/26",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "reject",
+    "rationale": "Impossible date.",
+    "current_year": 2026
+  },
+  {
+    "id": "T13",
+    "category": "cans",
+    "input_text": "L32084 12:45",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "reject",
+    "rationale": "Lot and time only.",
+    "current_year": 2026
+  },
+  {
+    "id": "T14",
+    "category": "cans",
+    "input_text": "9310036045359",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "reject",
+    "rationale": "Barcode digits are not a date.",
+    "current_year": 2026
+  },
+  {
+    "id": "T15",
+    "category": "meat",
+    "input_text": "PACKED ON 09/12/26",
+    "expected_iso": "2026-12-09",
+    "expected_kind": "PACKED_ON",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T16",
+    "category": "milk",
+    "input_text": "USE BY O9/12/26",
+    "expected_iso": "2026-12-09",
+    "expected_kind": "USE_BY",
+    "expected_decision": "corrected",
+    "rationale": "Must remain possible, not certain.",
+    "current_year": 2026
+  },
+  {
+    "id": "T17",
+    "category": "milk",
+    "input_text": "USE BY 29/02/2024",
+    "expected_iso": "2024-02-29",
+    "expected_kind": "USE_BY",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T18",
+    "category": "milk",
+    "input_text": "USE BY 29/02/2025",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "reject",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T19",
+    "category": "bread",
+    "input_text": "BAKED FOR 09/12/26",
+    "expected_iso": "2026-12-09",
+    "expected_kind": "BAKED_FOR",
+    "expected_decision": "complete",
+    "rationale": "",
+    "current_year": 2026
+  },
+  {
+    "id": "T20",
+    "category": "cans",
+    "input_text": "BEST BEFORE SEE BASE",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "location",
+    "rationale": "Location instruction, not a date.",
+    "current_year": 2026
+  },
+  {
+    "id": "T21",
+    "category": "meat",
+    "input_text": "USE BY 5122025",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "review",
+    "rationale": "Seven digits from notice must not be guessed.",
+    "current_year": 2026
+  },
+  {
+    "id": "T22",
+    "category": "milk",
+    "input_text": "USE BY 12/09/26",
+    "expected_iso": "2026-09-12",
+    "expected_kind": "USE_BY",
+    "expected_decision": "complete",
+    "rationale": "AU day-first convention; retain literal text.",
+    "current_year": 2026
+  },
+  {
+    "id": "T23",
+    "category": "cans",
+    "input_text": "LOT 09/12/26",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "reject",
+    "rationale": "Explicit LOT context should not become a food date. Desired-behaviour probe.",
+    "current_year": 2026
+  },
+  {
+    "id": "T24",
+    "category": "cans",
+    "input_text": "BEST BEFORE 09/12/2023",
+    "expected_iso": "2023-12-09",
+    "expected_kind": "BEST_BEFORE",
+    "expected_decision": "complete",
+    "rationale": "Old legible date must not disappear just because it is old. Desired-behaviour probe.",
+    "current_year": 2026
+  },
+  {
+    "id": "T25",
+    "category": "meat",
+    "input_text": "BEST BEFORE: 20.12.25",
+    "expected_iso": "2025-12-20",
+    "expected_kind": "BEST_BEFORE",
+    "expected_decision": "complete",
+    "rationale": "Literal date visually read in Warwick product photo; synthetic typesetting, not a copy of photo.",
+    "current_year": 2026
+  },
+  {
+    "id": "T26",
+    "category": "milk",
+    "input_text": "USE BY 4 JUN",
+    "expected_iso": null,
+    "expected_kind": null,
+    "expected_decision": "partial",
+    "rationale": "Manufacturer diagram lacks year; no invented year.",
+    "current_year": 2026
+  }
+]

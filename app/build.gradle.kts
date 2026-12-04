@@ -14,9 +14,10 @@ android {
     defaultConfig {
         applicationId = "au.com.usedbydate"
         minSdk = 26
+        testInstrumentationRunner = "au.com.usedbydate.ScannerInstrumentation"
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 11
+        versionName = "0.2.0-test.2"
     }
 
     buildFeatures { compose = true }
@@ -42,3 +43,4 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+

@@ -20,14 +20,24 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import java.time.LocalDate
 import java.util.Locale
 
 private enum class Page { HOME, DATE, BARCODE, PRODUCE, SETTINGS, SAVED, SAVED_DATES }
+
+private val dateCandidateSaver = Saver<DateCandidate?, ArrayList<String>>(
+    save = { candidate ->
+        candidate?.let { arrayListOf(it.date.toString(), it.kind.name, it.source, it.corrected.toString()) }
+    },
+    restore = { DateCandidate(LocalDate.parse(it[0]), DateKind.valueOf(it[1]), it[2], it.getOrNull(3).toBoolean()) }
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +54,8 @@ private fun UsedByDateApp() {
     val feedback = remember { Feedback(context) }
     val savedFoods = remember { SavedFoodStore(context) }
     val savedDates = remember { SavedDateStore(context) }
+    val lastDateStore = remember { LastDateStore(context) }
+    var lastDate by remember { mutableStateOf(lastDateStore.read()) }
     val feedbackPreferences = remember { context.getSharedPreferences("feedback", 0) }
     val haptics = remember { mutableStateOf(feedbackPreferences.getBoolean("haptics", true)) }
     val sounds = remember { mutableStateOf(feedbackPreferences.getBoolean("sounds", true)) }
@@ -56,35 +68,24 @@ private fun UsedByDateApp() {
         ThemeChoice.LIGHT -> false
         ThemeChoice.DARK -> true
     }
-    var ttsStatus by remember { mutableStateOf<Int?>(null) }
-    var pendingSpeech by remember { mutableStateOf<String?>(null) }
-    val tts = remember { TextToSpeech(context) { status -> ttsStatus = status } }
-    LaunchedEffect(ttsStatus) {
-        if (ttsStatus == TextToSpeech.SUCCESS) {
-            tts.language = Locale.forLanguageTag("en-AU")
-            pendingSpeech?.let { tts.speak(it, TextToSpeech.QUEUE_FLUSH, null, "usedbydate-feedback") }
-        }
-        if (ttsStatus != null) pendingSpeech = null
+    val speech = remember(context, view) {
+        SpokenFeedback(context, fallback = { message -> view.announceForAccessibility(message) }, diagnostic = ScanDiagnostics::record)
     }
-    DisposableEffect(Unit) { onDispose { tts.shutdown(); feedback.close() } }
-    val announce: (String) -> Unit = { message ->
-        val manager = context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
-        when {
-            manager.isEnabled && manager.isTouchExplorationEnabled -> view.announceForAccessibility(message)
-            ttsStatus == TextToSpeech.SUCCESS -> tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "usedbydate-feedback")
-            ttsStatus == null -> pendingSpeech = message
-        }
-    }
+    DisposableEffect(speech) { onDispose { speech.close(); feedback.close() } }
+    val announce: (String) -> Unit = speech::speak
 
     UsedByDateTheme(dark) {
-        var page by remember { mutableStateOf(Page.HOME) }
+        var page by rememberSaveable { mutableStateOf(Page.HOME) }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when (page) {
                 Page.HOME -> HomeScreen(
+                    lastDate = lastDate, onRepeat = { lastDate?.let { speech.repeatDate(it.spokenText()) } },
                     onDate = { page = Page.DATE }, onBarcode = { page = Page.BARCODE },
                     onProduce = { page = Page.PRODUCE }, onSettings = { page = Page.SETTINGS }, onSaved = { page = Page.SAVED }, onSavedDates = { page = Page.SAVED_DATES }
                 )
-                Page.DATE -> DateScanScreen(savedDates, feedback, announce, { page = Page.HOME })
+                Page.DATE -> DateScanScreen(savedDates, feedback, announce, speech, lastDate,
+                    onRecognised = { value -> lastDate = value; lastDateStore.save(value) },
+                    onBack = { page = Page.HOME })
                 Page.BARCODE -> BarcodeScreen(countryCode.value, savedFoods, feedback, announce, { page = Page.HOME })
                 Page.PRODUCE -> ProduceScreen(feedback, announce, { page = Page.HOME })
                 Page.SAVED -> SavedFoodsScreen(savedFoods, announce, { page = Page.HOME })
@@ -106,16 +107,33 @@ private fun UsedByDateApp() {
 }
 
 @Composable
-private fun HomeScreen(onDate: () -> Unit, onBarcode: () -> Unit, onProduce: () -> Unit, onSettings: () -> Unit, onSaved: () -> Unit, onSavedDates: () -> Unit) {
+private fun HomeScreen(lastDate: DateCandidate?, onRepeat: () -> Unit, onDate: () -> Unit, onBarcode: () -> Unit, onProduce: () -> Unit, onSettings: () -> Unit, onSaved: () -> Unit, onSavedDates: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Use By Date", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
         Text("Choose what you want to do. Each action has a spoken label.", style = MaterialTheme.typography.bodyLarge)
         AppButton("Scan a package date", "Find use by, best before, packed on and other printed dates", onDate)
+        lastDate?.let { LastDateCard(it, onRepeat) }
         AppButton("Identify a packaged item", "Scan its barcode and look up the product name", onBarcode)
         AppButton("Check produce photo", "Get guidance about lighting and focus", onProduce)
         AppButton("Saved foods", "Hear products you saved for later", onSaved)
         AppButton("Saved package dates", "Review the dates you have saved", onSavedDates)
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Settings") }
+    }
+}
+
+
+@Composable
+private fun LastDateCard(value: DateCandidate, onRepeat: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Last recognised date", modifier = Modifier.semantics { heading() })
+            // Ordinary accessible text: available to speech and braille without a live-region duplicate.
+            Text(value.spokenText(), style = MaterialTheme.typography.titleLarge)
+            if (value.kind == DateKind.OTHER) Text("Label unclear")
+            OutlinedButton(onClick = onRepeat, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text("Repeat last date")
+            }
+        }
     }
 }
 
@@ -150,59 +168,110 @@ internal fun CameraGate(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun DateScanScreen(savedDates: SavedDateStore, feedback: Feedback, announce: (String) -> Unit, onBack: () -> Unit) {
-    var candidate by remember { mutableStateOf<DateCandidate?>(null) }
-    var selectedKind by remember { mutableStateOf(DateKind.OTHER) }
-    var previousDate by remember { mutableStateOf<DateCandidate?>(null) }
-    var previousDateAt by remember { mutableLongStateOf(0L) }
+private fun DateScanScreen(savedDates: SavedDateStore, feedback: Feedback, announce: (String) -> Unit,
+    speech: SpokenFeedback, lastDate: DateCandidate?, onRecognised: (DateCandidate) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var diagnosticMode by remember { mutableStateOf(false) }
+    var diagnosticText by remember { mutableStateOf("") }
+    val partialReader = remember { PartialReadingDiagnostics() }
+    DisposableEffect(speech) {
+        speech.beginDateScan()
+        onDispose { speech.endDateScan(); ScanDiagnostics.configure(context, false) }
+    }
+    var candidate by rememberSaveable(stateSaver = dateCandidateSaver) { mutableStateOf<DateCandidate?>(null) }
+    var selectedKind by rememberSaveable { mutableStateOf(DateKind.OTHER) }
     var targetSeenAt by remember { mutableStateOf<Long?>(null) }
     var cameraReady by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf(false) }
-    var itemName by remember { mutableStateOf("") }
-    var savedMessage by remember { mutableStateOf("") }
-    val scanBuffer = remember { DateScanBuffer(retentionMillis = 1_200L) }
-    fun handleText(text: String) {
-        if (candidate != null || text.isBlank()) return
+    var itemName by rememberSaveable { mutableStateOf("") }
+    var savedMessage by rememberSaveable { mutableStateOf("") }
+    var guidance by remember { mutableStateOf("") }
+    var quietUntil by remember { mutableLongStateOf(0L) }
+    var locationHint by remember { mutableStateOf<String?>(null) }
+    val tracker = remember { DateScanTracker() }
+    var guide by remember { mutableStateOf(CameraGuidance()) }
+    val latestAnnounce by rememberUpdatedState(announce)
+    var frameNumber by remember { mutableLongStateOf(0L) }
+    fun handleText(camera: DateCameraFrame) {
+        if (candidate != null) return
         val now = SystemClock.elapsedRealtime()
-        val direct = DateTextParser.find(text).firstOrNull()
-        val nearbyText = scanBuffer.add(text, now)
-        if (direct != null || DateTextParser.hasDateHint(text)) targetSeenAt = now
-        if (direct == null) return
-        val result = if (direct.kind == DateKind.OTHER) {
-            DateTextParser.find(nearbyText).firstOrNull { it.date == direct.date && it.kind != DateKind.OTHER } ?: direct
-        } else direct
-        val previous = previousDate
-        val matches = previous?.date == result.date &&
-            (previous.kind == result.kind || previous.kind == DateKind.OTHER) &&
-            now - previousDateAt <= 1_200L
-        if (matches) {
+        val frame = DateTextParser.read(camera.readingLines)
+        if (frame.hasClue) targetSeenAt = now
+        val result = tracker.observe(frame, now)
+        val frameId = ++frameNumber
+        if (diagnosticMode) {
+            diagnosticText = "Raw reading: ${camera.readingLines.joinToString(" | ") { it.text }}. Validation: ${frame.decisions.joinToString { it.reason }}. ${tracker.status}"
+            ScanDiagnostics.record("recognition", "frame=$frameId cameraFrame=${camera.frameId} ${camera.width}x${camera.height} rotation=${camera.readingRotation} focus=${camera.focus} zoom=${camera.zoomRatio} raw=${camera.readingLines}")
+            ScanDiagnostics.record("validation", "frame=$frameId decisions=${frame.decisions} candidates=${frame.candidates} tracker=${tracker.status}")
+        }
+        if (result != null) {
             candidate = result
             selectedKind = result.kind
             cameraReady = false
+            guidance = ""
+            quietUntil = Long.MAX_VALUE
+            onRecognised(result)
+            ScanDiagnostics.record("result_validated", "frame=$frameId result=$result")
             feedback.dateFound()
-            announce(if (result.kind == DateKind.OTHER) {
+            ScanDiagnostics.record("cue", "date_found; existing sound and vibration settings apply")
+            speech.speakDate(if (result.kind == DateKind.OTHER) {
                 "${result.spokenText()}. Label unclear. Choose the label before saving."
             } else result.spokenText())
-        } else {
-            previousDate = result
-            previousDateAt = now
+            return
+        }
+        partialReader.next(diagnosticMode, camera.readingLines, frame, now)?.let { message ->
+            ScanDiagnostics.record("partial_test_reading", message)
+            speech.speakGuidance(message)
+            quietUntil = now + 5_000
+            guide.pause(now)
+            return
+        }
+        val location = frame.locateStamp
+        if (location != null && locationHint == null) {
+            locationHint = location
+            guidance = "The package says to check the $location. Turn the package to bring the $location in front of the rear camera."
+            speech.speakGuidance(guidance)
+            quietUntil = now + 4_000
+            guide.pause(now)
+            return
+        }
+        guide.next(camera, frame, now)?.let { instruction ->
+            guidance = instruction
+            quietUntil = now + 3_000
+            speech.speakGuidance(instruction)
         }
     }
     ScreenColumn("Scan a package date", onBack) {
-        Text("Move the packet slowly past the rear camera. Pulses get faster when likely date text is detected. Hold still for the capture chime and spoken date.")
+        Text("Point the rear camera at the package. The camera adjusts focus and zoom automatically. Faster pulses mean a date clue was detected.")
+        if (candidate == null && lastDate != null) LastDateCard(lastDate) { speech.repeatDate(lastDate.spokenText()) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Diagnostic mode (testing only)", modifier = Modifier.weight(1f))
+            Switch(checked = diagnosticMode, onCheckedChange = {
+                diagnosticMode = it
+                ScanDiagnostics.configure(context, it)
+                partialReader.next(false, emptyList(), DateFrame(emptyList(), false, null), 0L)
+                diagnosticText = ""
+            }, modifier = Modifier.semantics { contentDescription = "Diagnostic mode, testing only" })
+        }
+        if (diagnosticMode) {
+            Text("Testing only: speaks partial readings and records recognition and speech details on this phone. Partial readings are never saved as confirmed dates.")
+            if (diagnosticText.isNotBlank()) Text(diagnosticText)
+        }
         if (candidate == null) CameraGate {
             CameraPanel(CameraMode.DATE, onText = ::handleText, onReady = { cameraReady = true },
                 onError = { cameraError = true; announce("Could not start the camera.") })
         }
-        ScanCues(cameraReady, feedback, targetSeenAt) { cameraReady && candidate == null }
+        ScanCues(cameraReady, feedback, targetSeenAt, quietUntil) { cameraReady && candidate == null }
+        if (cameraReady && guidance.isNotEmpty()) Text(guidance)
         if (cameraError && candidate == null) Text("Could not start the camera. Go back and reopen the scanner to try again.")
         candidate?.let { found ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val dateSpoken = found.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("en", "AU")))
-                    Text("${selectedKind.spokenLabel}: $dateSpoken", style = MaterialTheme.typography.titleLarge)
-                    OutlinedButton(onClick = { announce("${selectedKind.spokenLabel}, $dateSpoken") },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Hear date again") }
+                    val dateSpoken = found.date.format(DateCandidate.spokenDate)
+                    Text((if (found.corrected) "Possible " else "") + "${selectedKind.spokenLabel}: $dateSpoken", style = MaterialTheme.typography.titleLarge)
+                    if (found.corrected) Text("Some characters needed correction. Scan again to check the reading, or confirm it when saving.")
+                    OutlinedButton(onClick = { speech.repeatDate((if (found.corrected) "Possible " else "") + "${selectedKind.spokenLabel}, $dateSpoken") },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Repeat last date") }
                     Text("Source text: ${found.source}")
                     if (found.kind == DateKind.OTHER) {
                         Text("I found a date but couldn’t confidently read its label. Choose the label before saving.")
@@ -223,15 +292,21 @@ private fun DateScanScreen(savedDates: SavedDateStore, feedback: Feedback, annou
                         savedMessage = "Saved $name, $datePhrase."
                         feedback.saved()
                         announce(savedMessage)
-                    }, enabled = selectedKind != DateKind.OTHER, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Save this date") }
+                    }, enabled = selectedKind != DateKind.OTHER, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Text(if (found.corrected) "Confirm and save this possible date" else "Save this date")
+                    }
                     OutlinedButton(onClick = {
+                        speech.beginDateScan()
                         candidate = null
-                        previousDate = null
                         targetSeenAt = null
                         cameraError = false
                         savedMessage = ""
+                        guidance = ""
+                        quietUntil = 0L
+                        locationHint = null
                         selectedKind = DateKind.OTHER
-                        scanBuffer.clear()
+                        tracker.clear()
+                        guide = CameraGuidance()
                     }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Keep scanning") }
                 }
             }

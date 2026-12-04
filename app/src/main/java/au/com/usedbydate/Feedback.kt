@@ -71,10 +71,11 @@ class Feedback(context: Context) {
 }
 
 @Composable
-fun ScanCues(active: Boolean, feedback: Feedback, targetSeenAt: Long?, isStillScanning: () -> Boolean) {
+fun ScanCues(active: Boolean, feedback: Feedback, targetSeenAt: Long?, quietUntil: Long = 0L, isStillScanning: () -> Boolean) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val latestTarget by rememberUpdatedState(targetSeenAt)
     val latestIsScanning by rememberUpdatedState(isStillScanning)
+    val latestQuietUntil by rememberUpdatedState(quietUntil)
     LaunchedEffect(lifecycle, active) {
         if (!active) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -84,6 +85,7 @@ fun ScanCues(active: Boolean, feedback: Feedback, targetSeenAt: Long?, isStillSc
             while (latestIsScanning()) {
                 delay(90)
                 val now = SystemClock.elapsedRealtime()
+                if (now < latestQuietUntil) continue
                 val targetDetected = latestTarget?.let { now - it < 850 } == true
                 val interval = if (targetDetected) 450 else 2_000
                 if (latestIsScanning() && now - lastPulse >= interval) {
